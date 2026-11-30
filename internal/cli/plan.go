@@ -69,6 +69,9 @@ var planCmd = &cobra.Command{
 		if err != nil {
 			log.Fatalf("Error: Failed to list workflows from remote server: %v", err)
 		}
+		if !res.GetSuccess() {
+			log.Fatalf("Error: Server failed to list workflows: %s", res.GetMessage())
+		}
 
 		// 3. Compute and print detailed Terraform-style plan
 		plan := runPlan(res.Workflows, workflowsProto)
@@ -83,10 +86,13 @@ func runPlan(remoteWf []*pb.Workflow, localWf []*pb.Workflow) *Plan {
 	remoteMap := indexById(remoteWf)
 	localMap := indexById(localWf)
 
+	// Node order is not meaningful (the server builds it from a map).
+	// cmpopts.SortSlices does not apply once protocmp.Transform is used:
+	// protocmp.SortRepeated is its protobuf-aware equivalent.
 	cmpOpts := []cmp.Option{
-		cmpopts.SortSlices(func(a, b *pb.Node) bool { return a.Id < b.Id }),
-		cmpopts.EquateEmpty(),
 		protocmp.Transform(),
+		protocmp.SortRepeated(func(a, b *pb.Node) bool { return a.GetId() < b.GetId() }),
+		cmpopts.EquateEmpty(),
 	}
 
 	// CREATE & UPDATE

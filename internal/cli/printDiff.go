@@ -41,6 +41,13 @@ func ComputeFieldDiffs(current, desired *pb.Workflow) []FieldDiff {
 			NewValue: fmt.Sprintf("%q", desired.Name),
 		})
 	}
+	if current.Description != desired.Description {
+		diffs = append(diffs, FieldDiff{
+			Path:     "description",
+			OldValue: fmt.Sprintf("%q", current.Description),
+			NewValue: fmt.Sprintf("%q", desired.Description),
+		})
+	}
 
 	// Trigger
 	diffs = append(diffs, diffTrigger(current.Trigger, desired.Trigger)...)
@@ -59,8 +66,8 @@ func diffTrigger(a, b *pb.Trigger) []FieldDiff {
 	if a == nil || b == nil {
 		diffs = append(diffs, FieldDiff{
 			Path:     "trigger",
-			OldValue: formatPtr(a),
-			NewValue: formatPtr(b),
+			OldValue: formatPresence(a != nil),
+			NewValue: formatPresence(b != nil),
 		})
 		return diffs
 	}
@@ -83,8 +90,8 @@ func diffGraph(a, b *pb.Graph) []FieldDiff {
 	if a == nil || b == nil {
 		diffs = append(diffs, FieldDiff{
 			Path:     "graph",
-			OldValue: formatPtr(a),
-			NewValue: formatPtr(b),
+			OldValue: formatPresence(a != nil),
+			NewValue: formatPresence(b != nil),
 		})
 		return diffs
 	}
@@ -142,6 +149,13 @@ func diffGraph(a, b *pb.Graph) []FieldDiff {
 					NewValue: fmt.Sprintf("%q", nodeB.Type),
 				})
 			}
+			if nodeA.OnSuccess != nodeB.OnSuccess {
+				diffs = append(diffs, FieldDiff{
+					Path:     prefix + ".on_success",
+					OldValue: fmt.Sprintf("%q", nodeA.OnSuccess),
+					NewValue: fmt.Sprintf("%q", nodeB.OnSuccess),
+				})
+			}
 			diffs = append(diffs, diffStringMap(prefix+".config", nodeA.Config, nodeB.Config)...)
 		}
 	}
@@ -182,8 +196,10 @@ func diffStringMap(prefix string, a, b map[string]string) []FieldDiff {
 	return diffs
 }
 
-func formatPtr(v any) string {
-	if v == nil {
+// formatPresence takes a bool rather than the value itself: a nil *pb.Trigger
+// wrapped in an interface is not == nil, which used to print "(present)".
+func formatPresence(present bool) string {
+	if !present {
 		return "null"
 	}
 	return "(present)"
