@@ -1,0 +1,151 @@
+# Finish release pipeline
+#
+#   release/X.Y.Z or hotfix/X.Y.Z
+#     ├─> merge into main, tag the merge commit vX.Y.Z
+#     ├─> merge the tag back into develop      (so vX.Y.Z is reachable from develop)
+#     ├─> hotfix only: also into an open release/* branch
+#     └─> delete the branch
+#
+# Branches and the tag are pushed atomically: all or nothing.
+name: Gitflow - Finish release/hotfix
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to finish, e.g. release/1.2.0 or hotfix/1.2.1"
+        required: true
+      delete_branch:
+        description: "Delete the branch afterwards"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitflow-admin
+  cancel-in-progress: false
+
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Guard: branch name"
+        id: v
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BRANCH" =~ ^(release|hotfix)/([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::branch must be release/X.Y.Z or hotfix/X.Y.Z, got '$BRANCH'"; exit 1
+          fi
+          {
+            echo "kind=${BASH_REMATCH[1]}"
+            echo "version=${BASH_REMATCH[2]}"
+            echo "tag=v${BASH_REMATCH[2]}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITFLOW_TOKEN || github.token }}
+
+      - name: "Guards: branch exists, tag free, version, go.mod"
+        id: g
+        env:
+          BRANCH: ${{ inputs.branch }}
+          KIND: ${{ steps.v.outputs.kind }}
+          V: ${{ steps.v.outputs.version }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          semver_gt() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" == "$1" ]]; }
+
+          git fetch origin "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}" \
+            || fail "$BRANCH does not exist on origin"
+          git fetch origin develop
+          git fetch --tags --force origin
+
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            fail "$TAG already exists (was this already finished?)"
+          fi
+          LATEST=$(git tag -l 'v[0-9]*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)
+          LATEST=${LATEST:-0.0.0}
+          semver_gt "$V" "$LATEST" || fail "$V must be greater than the latest release $LATEST"
+
+          MOD=$(git show "origin/${BRANCH}:go.mod" 2>/dev/null | awk '$1=="module"{print $2; exit}') \
+            || true
+          [[ -n "$MOD" ]] || fail "go.mod not found on $BRANCH"
+          MAJOR=${V%%.*}
+          if (( MAJOR >= 2 )); then
+            [[ "$MOD" == */v"$MAJOR" ]] || fail "Version $V requires the module path to end in /v$MAJOR (go.mod: $MOD)"
+          else
+            [[ ! "$MOD" =~ /v[0-9]+$ ]] || fail "Version $V must not use a /vN module path (go.mod: $MOD)"
+          fi
+
+          # A hotfix also goes into the open release branch, if any (Gitflow rule)
+          OPEN_RELEASE=""
+          if [[ "$KIND" == "hotfix" ]]; then
+            OPEN_RELEASE=$(git ls-remote --heads origin 'refs/heads/release/*' | sed 's|.*refs/heads/||' | head -1)
+          fi
+          echo "open_release=$OPEN_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+
+      - name: Merge into main and tag
+        env:
+          BRANCH: ${{ inputs.branch }}
+          V: ${{ steps.v.outputs.version }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git merge --no-ff "origin/${BRANCH}" -m "Merge ${BRANCH} into main" || {
+            echo "::error::Merge conflicts into main:"; git diff --name-only --diff-filter=U; exit 1; }
+          git tag -a "$TAG" -m "Release $V"
+
+      - name: Merge tag back into develop (and open release)
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          OPEN_RELEASE: ${{ steps.g.outputs.open_release }}
+        run: |
+          set -euo pipefail
+          for TARGET in develop ${OPEN_RELEASE}; do
+            git fetch origin "+refs/heads/${TARGET}:refs/remotes/origin/${TARGET}"
+            git switch -C "$TARGET" "origin/$TARGET"
+            git merge --no-ff "$TAG" -m "Merge tag $TAG into $TARGET" || {
+              echo "::error::Merge conflicts into $TARGET:"; git diff --name-only --diff-filter=U; exit 1; }
+          done
+
+      - name: Push branches and tag atomically
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          OPEN_RELEASE: ${{ steps.g.outputs.open_release }}
+        run: |
+          set -euo pipefail
+          REFS=(main develop "refs/tags/$TAG")
+          [[ -z "$OPEN_RELEASE" ]] || REFS+=("$OPEN_RELEASE")
+          git push --atomic origin "${REFS[@]}"
+
+      - name: Delete branch
+        if: inputs.delete_branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: git push origin --delete "$BRANCH"
+
+      - name: Summary
+        env:
+          BRANCH: ${{ inputs.branch }}
+          TAG: ${{ steps.v.outputs.tag }}
+          LATEST: ${{ steps.g.outputs.latest }}
+          OPEN_RELEASE: ${{ steps.g.outputs.open_release }}
+        run: |
+          {
+            echo "### Finished \`$BRANCH\`"
+            echo "- \`main\` tagged **\`$TAG\`** (previous: \`v$LATEST\`)"
+            echo "- \`$TAG\` merged back into \`develop\`${OPEN_RELEASE:+ and \`$OPEN_RELEASE\`}"
+          } >> "$GITHUB_STEP_SUMMARY"

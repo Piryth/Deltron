@@ -1,0 +1,147 @@
+# Pipeline 1 — On push pipeline
+#
+#   main            HEAD must carry a final tag vX.Y.Z
+#   develop         informational: <next minor>-dev+<sha>
+#   release/X.Y.Z   every push tags the next candidate vX.Y.Z-rc.N
+#   hotfix/X.Y.Z    validated only (X.Y.Z > latest release, tag still free)
+#
+# On every branch, go.mod must match the major version (Go rule: v2+ needs /vN).
+name: Gitflow CI
+
+on:
+  push:
+    branches: [main, develop, "release/**", "hotfix/**"]
+  pull_request:
+    branches: [main, develop, "release/**", "hotfix/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitflow-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.v.outputs.base }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history + tags
+
+      - name: Resolve and validate version
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          semver_gt() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" == "$1" ]]; }
+          check_go_major() {
+            local v=$1 mod major
+            [[ -f go.mod ]] || fail "go.mod not found"
+            mod=$(awk '$1=="module"{print $2; exit}' go.mod)
+            major=${v%%.*}
+            if (( major >= 2 )); then
+              [[ "$mod" == */v"$major" ]] || fail "Version $v requires the module path to end in /v$major (go.mod: $mod)"
+            else
+              [[ ! "$mod" =~ /v[0-9]+$ ]] || fail "Version $v must not use a /vN module path (go.mod: $mod)"
+            fi
+          }
+
+          SHA=$(git rev-parse --short=7 "${PR_HEAD:-HEAD}")
+          # Latest final release, and highest version seen (final or rc)
+          LATEST=$(git tag -l 'v[0-9]*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)
+          HIGHEST=$(git tag -l 'v[0-9]*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$/\1/p' | sort -V | tail -1)
+          LATEST=${LATEST:-0.0.0}
+          HIGHEST=${HIGHEST:-0.0.0}
+          IFS=. read -r MA MI _ <<< "$HIGHEST"
+          NEXT_MINOR="${MA}.$(( MI + 1 )).0"
+          BASE=""
+
+          if [[ "$EVENT" == "pull_request" ]]; then
+            VERSION="${NEXT_MINOR}-pr.${PR_NUMBER}+${SHA}"   # informational only
+          else
+            case "$BRANCH" in
+              main)
+                BASE=$(git tag --points-at HEAD | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)
+                [[ -n "$BASE" ]] || fail "main HEAD has no vX.Y.Z tag: changes to main must go through 'Gitflow - Finish release/hotfix'"
+                check_go_major "$BASE"
+                VERSION="$BASE"
+                ;;
+              develop)
+                VERSION="${NEXT_MINOR}-dev+${SHA}"
+                ;;
+              release/*|hotfix/*)
+                BASE="${BRANCH#*/}"
+                [[ "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Branch must be ${BRANCH%%/*}/X.Y.Z, got '$BRANCH'"
+                semver_gt "$BASE" "$LATEST" || fail "$BASE must be greater than the latest release $LATEST"
+                if git rev-parse -q --verify "refs/tags/v$BASE" >/dev/null; then
+                  fail "v$BASE is already released"
+                fi
+                check_go_major "$BASE"
+                if [[ "$BRANCH" == release/* ]]; then
+                  VERSION="${BASE}-rc (next, see rc-tag job)"
+                else
+                  VERSION="${BASE}-dev+${SHA}"
+                fi
+                ;;
+              *)
+                VERSION="${NEXT_MINOR}-dev+${SHA}"
+                ;;
+            esac
+          fi
+
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          {
+            echo "| Branch | Latest release | Version |"
+            echo "|---|---|---|"
+            echo "| \`$BRANCH\` | \`v$LATEST\` | \`$VERSION\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  rc-tag:
+    name: Tag release candidate
+    needs: version
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'release/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          token: ${{ secrets.GITFLOW_TOKEN || github.token }}
+
+      - name: Tag next rc on HEAD
+        env:
+          BASE: ${{ needs.version.outputs.base }}
+        run: |
+          set -euo pipefail
+          VRE="${BASE//./\\.}"
+          git fetch --tags --force origin
+
+          # Idempotent: a commit gets at most one rc tag (re-runs, release start)
+          EXISTING=$(git tag --points-at HEAD | sed -nE "s/^(v${VRE}-rc\.[0-9]+)$/\1/p")
+          if [[ -n "$EXISTING" ]]; then
+            echo "HEAD is already $EXISTING, nothing to do"
+            echo "HEAD already tagged **\`$EXISTING\`**" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          HIGHEST=$(git tag -l "v${BASE}-rc.*" | sed -nE 's/.*-rc\.([0-9]+)$/\1/p' | sort -n | tail -1)
+          TAG="v${BASE}-rc.$(( ${HIGHEST:-0} + 1 ))"
+          git tag -a "$TAG" -m "Release candidate $TAG"
+          git push origin "refs/tags/$TAG"
+
+          echo "Created **\`$TAG\`**" >> "$GITHUB_STEP_SUMMARY"
