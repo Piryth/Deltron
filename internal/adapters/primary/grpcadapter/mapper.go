@@ -11,7 +11,7 @@ func ToDomainWorkflow(pbWf *pb.Workflow) domain.Workflow {
 		return domain.Workflow{}
 	}
 
-	// 1. Map Trigger
+	// Mapping Trigger
 	var domainTrigger domain.Trigger
 	if t := pbWf.GetTrigger(); t != nil {
 		domainTrigger = domain.Trigger{
@@ -20,7 +20,7 @@ func ToDomainWorkflow(pbWf *pb.Workflow) domain.Workflow {
 		}
 	}
 
-	// 2. Map Graph and Nodes
+	// Mapping Graph and Nodes
 	var domainGraph domain.Graph
 	if g := pbWf.GetGraph(); g != nil {
 		domainGraph = domain.Graph{
