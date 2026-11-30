@@ -32,3 +32,25 @@ go.work.sum
 # .vscode/
 
 *.pb.go
+
+# --- Agentic AI: personal / local ---
+CLAUDE.local.md
+*.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# --- Agentic AI: session residue ---
+.aider*
+!.aider.conf.yml        # keep shared aider config if you use one
+*.agent.log
+.agent-scratch/
+
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+
+iascli
+ias
+# --- Agentic workflow: per-ticket work dirs (plans, reviews, test logs) ---
+.claude/work/
