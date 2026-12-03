@@ -32,6 +32,7 @@ message DeleteRequest {
 }
 message DeleteResponse {
   bool success = 1;
+  string message = 2;
 }
 
 // --- HDAG V1 Data Structures ---
