@@ -11,7 +11,7 @@ func Load() *Config {
 	// Provide sensible defaults for local development
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://username:password@localhost:5432/deployment-tools?sslmode=disable"
+		dbURL = "postgres://app_user:changeme@localhost:5432/app_db?sslmode=disable"
 	}
 
 	grpcPort := os.Getenv("GRPC_PORT")
