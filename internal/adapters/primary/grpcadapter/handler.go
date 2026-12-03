@@ -72,9 +72,9 @@ func (h *Handler) ApplyWorkflow(ctx context.Context, req *pb.ApplyRequest) (*pb.
 func (h *Handler) DeleteWorkflow(ctx context.Context, req *pb.DeleteRequest) (*pb.DeleteResponse, error) {
 	err := h.service.Delete(ctx, req.GetId())
 	if err != nil {
-		return &pb.DeleteResponse{Success: false}, nil
+		return &pb.DeleteResponse{Success: false, Message: err.Error()}, nil
 	}
-	return &pb.DeleteResponse{Success: true}, nil
+	return &pb.DeleteResponse{Success: true, Message: "Workflow successfully deleted"}, nil
 }
 
 func (h *Handler) ListWorkflows(ctx context.Context, request *pb.ListRequest) (*pb.ListResponse, error) {
@@ -88,5 +88,5 @@ func (h *Handler) ListWorkflows(ctx context.Context, request *pb.ListRequest) (*
 		pbWfs = append(pbWfs, ToProtoWorkflow(wf))
 	}
 
-	return &pb.ListResponse{Success: false, Message: "success", Workflows: pbWfs}, nil
+	return &pb.ListResponse{Success: true, Message: "success", Workflows: pbWfs}, nil
 }
