@@ -54,3 +54,7 @@ iascli
 ias
 # --- Agentic workflow: per-ticket work dirs (plans, reviews, test logs) ---
 .claude/work/
+
+.idea/
+reports
+research_notes
