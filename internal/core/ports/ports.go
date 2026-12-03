@@ -10,6 +10,7 @@ type WorkflowService interface {
 	Execute(ctx context.Context, id string) error
 	List(ctx context.Context) ([]domain.Workflow, error)
 	Delete(ctx context.Context, workflowID string) error
+	ReconcileTriggers(ctx context.Context) error
 }
 
 type WorkflowRepository interface {

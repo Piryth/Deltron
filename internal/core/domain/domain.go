@@ -1,5 +1,10 @@
 package domain
 
+import "errors"
+
+// ErrWorkflowNotFound is returned by repositories when no workflow has the requested ID.
+var ErrWorkflowNotFound = errors.New("workflow not found")
+
 type Workflow struct {
 	ID          string
 	Name        string

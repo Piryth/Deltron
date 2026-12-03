@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -57,6 +58,11 @@ func main() {
 	fmt.Println("Cron trigger adapter initialized")
 
 	workflowService := services.NewWorkflowService(repo, *nodeRegistry, *triggerRegistry)
+
+	// Triggers only live in memory: restart those of the stored workflows
+	if err := workflowService.ReconcileTriggers(context.Background()); err != nil {
+		log.Printf("Some triggers could not be restored: %v", err)
+	}
 
 	// Rcp server initialization
 	grpcHandler := grpcadapter.NewHandler(workflowService)

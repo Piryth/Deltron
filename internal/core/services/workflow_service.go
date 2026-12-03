@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"piryth/ias/internal/core/domain"
@@ -23,36 +24,50 @@ func NewWorkflowService(repo ports.WorkflowRepository, registry NodeRegistry, tr
 }
 
 func (s *workflowService) Apply(ctx context.Context, wf domain.Workflow) error {
-	// Workflow validation here
-
-	// 1. Find workflow names/ids and compare to existing db
-	wfs, err := s.repo.GetAll(ctx)
-	names := make([]string, len(wfs))
-	if err != nil {
+	// The previous version may use another trigger type: it must be stopped
+	// before the new one starts, otherwise both keep firing.
+	previous, err := s.repo.GetByID(ctx, wf.ID)
+	exists := err == nil
+	if err != nil && !errors.Is(err, domain.ErrWorkflowNotFound) {
 		return err
 	}
-	// Get list of Names
-	for i, _ := range wfs {
-		names[i] = wfs[i].Name
 
-		// RULE 1 : Workflow in DB MUST be the same than
-		if wfs[i].Name != wf.Name {
-			// delete
-			err := s.repo.DeleteByID(ctx, names[i])
-			if err != nil {
-				return err
-			}
+	if err := s.repo.Save(ctx, wf); err != nil {
+		return err
+	}
+
+	if exists {
+		if err := s.triggerRegistry.StopTrigger(ctx, previous.Trigger.Type, previous.ID); err != nil {
+			return fmt.Errorf("failed to stop previous trigger: %w", err)
 		}
 	}
 
-	executeCallback := func(wfID string) {
-		// Call the Execute phase in a background context
-		_ = s.Execute(context.Background(), wfID)
+	return s.startTrigger(ctx, wf)
+}
+
+// ReconcileTriggers starts the trigger of every stored workflow. Triggers only
+// live in memory, so the server calls it at startup to match the database.
+func (s *workflowService) ReconcileTriggers(ctx context.Context) error {
+	wfs, err := s.repo.GetAll(ctx)
+	if err != nil {
+		return err
 	}
 
-	// Save workflow to database
-	if err := s.repo.Save(ctx, wf); err != nil {
-		return err
+	var errs []error
+	for _, wf := range wfs {
+		if err := s.startTrigger(ctx, wf); err != nil {
+			errs = append(errs, fmt.Errorf("workflow %s: %w", wf.ID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (s *workflowService) startTrigger(ctx context.Context, wf domain.Workflow) error {
+	executeCallback := func(wfID string) {
+		// Call the Execute phase in a background context
+		if err := s.Execute(context.Background(), wfID); err != nil {
+			log.Printf("Workflow %s failed: %v", wfID, err)
+		}
 	}
 
 	return s.triggerRegistry.StartTrigger(
@@ -62,7 +77,6 @@ func (s *workflowService) Apply(ctx context.Context, wf domain.Workflow) error {
 		wf.Trigger.Config,
 		executeCallback,
 	)
-
 }
 
 func (s *workflowService) Execute(ctx context.Context, id string) error {
@@ -85,11 +99,10 @@ func (s *workflowService) Execute(ctx context.Context, id string) error {
 	execCtx := ports.ExecutionContext{WorkflowID: wf.ID, NodeID: entryNode.ID}
 	output, err := executor.Execute(ctx, execCtx, entryNode.Config)
 	if err != nil {
-		log.Fatal("Error executing workflow: ", err)
-		return err
+		return fmt.Errorf("executing node %s: %w", entryNode.ID, err)
 	}
 
-	log.Println("Workflow %s success\nOutput: %s\n", wf.ID, output)
+	log.Printf("Workflow %s success\nOutput: %s\n", wf.ID, output)
 	return nil
 }
 
@@ -97,7 +110,7 @@ func (s *workflowService) Delete(ctx context.Context, workflowID string) error {
 	// 1. Fetch the workflow to know what trigger it uses
 	wf, err := s.repo.GetByID(ctx, workflowID)
 	if err != nil {
-		return err // Or return nil if it already doesn't exist
+		return err
 	}
 
 	// 2. Stop the active trigger in memory
