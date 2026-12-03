@@ -51,7 +51,7 @@ func (r *pgWorkflowRepository) GetByID(ctx context.Context, id string) (domain.W
 	row, err := r.queries.GetWorkflowByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return domain.Workflow{}, fmt.Errorf("workflow %s not found", id)
+			return domain.Workflow{}, fmt.Errorf("workflow %s: %w", id, domain.ErrWorkflowNotFound)
 		}
 		return domain.Workflow{}, err
 	}
