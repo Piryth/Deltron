@@ -4,7 +4,7 @@
 
 ```bash
 # Generate protobuf (requires protoc + protoc-gen-go + protoc-gen-go-grpc)
-protoc --go_out=. --go-grpc_out=. api/proto/workflow.proto
+protoc --go_out=. --go_opt=module=piryth/ias --go-grpc_out=. --go-grpc_opt=module=piryth/ias api/proto/workflow.proto
 
 # Build server and CLI
 go build -o ias ./cmd/ias/
