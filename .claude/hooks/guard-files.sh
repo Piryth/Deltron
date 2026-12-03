@@ -53,7 +53,7 @@ esac
 
 # --- Dedicated branch required for code changes ------------------------------
 branch=$(git -C "$root" branch --show-current 2>/dev/null || true)
-if [[ ! "$branch" =~ ^(feature|fix)/IAS-[0-9]+ ]]; then
+if [[ ! "$branch" =~ ^(feature|fix|chore)/IAS-[0-9]+ ]]; then
   deny "modification de code interdite sur '$branch'. Crée d'abord la branche du ticket (feature/IAS-XX-slug ou fix/IAS-XX-slug)."
 fi
 exit 0

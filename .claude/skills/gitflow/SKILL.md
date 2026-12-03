@@ -13,7 +13,7 @@ Long-lived branches: `main` (releases, tagged `vX.Y.Z`), `develop` (integration)
 `<prefix>/IAS-<n>-<slug>`
 
 - `<n>`: number of the Notion id (`TICKET-17` → `IAS-17`).
-- `<prefix>`: `feature` if `Type = FEATURE`, `fix` if `Type = FIX`.
+- `<prefix>`: `feature` if `Type = FEATURE`, `fix` if `Type = FIX`, `chore` if the branch is about CI/CD, agents or other related subjects
 - `<slug>`: ticket `Nom`, lowercased, accents removed, every non `[a-z0-9]` run → `-`, trimmed of `-`, cut to 40 chars on a word boundary.
 
 Example: `TICKET-17` "List workflow" (FEATURE) → `feature/IAS-17-list-workflow`.
