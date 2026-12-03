@@ -24,7 +24,7 @@ func (h *Handler) ApplyWorkflow(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		return &pb.ApplyResponse{Success: false, Message: "Workflow payload is empty"}, nil
 	}
 
-	// 1. Map the Trigger safely (checking for nil)
+	// Mapping the Trigger safely
 	var domainTrigger domain.Trigger
 	if t := pbWf.GetTrigger(); t != nil {
 		domainTrigger = domain.Trigger{
@@ -33,7 +33,7 @@ func (h *Handler) ApplyWorkflow(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		}
 	}
 
-	// 2. Map the Graph and convert the Nodes slice to a map
+	// Mapping the Graph and convert the Nodes slice to a map
 	var domainGraph domain.Graph
 	if g := pbWf.GetGraph(); g != nil {
 		domainGraph = domain.Graph{
@@ -51,7 +51,7 @@ func (h *Handler) ApplyWorkflow(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		}
 	}
 
-	// 3. Construct the final Core Domain entity
+	// Constructing the final Core Domain entity
 	wfDomain := domain.Workflow{
 		ID:          pbWf.GetId(),
 		Name:        pbWf.GetName(),
@@ -60,7 +60,7 @@ func (h *Handler) ApplyWorkflow(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		Graph:       domainGraph,
 	}
 
-	// 4. Pass to your core service
+	// Handling to service
 	err := h.service.Apply(ctx, wfDomain)
 	if err != nil {
 		return &pb.ApplyResponse{Success: false, Message: err.Error()}, nil
@@ -88,5 +88,5 @@ func (h *Handler) ListWorkflows(ctx context.Context, request *pb.ListRequest) (*
 		pbWfs = append(pbWfs, ToProtoWorkflow(wf))
 	}
 
-	return &pb.ListResponse{Success: false, Message: "success", Workflows: pbWfs}, nil
+	return &pb.ListResponse{Success: true, Message: "success", Workflows: pbWfs}, nil
 }

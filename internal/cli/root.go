@@ -27,4 +27,5 @@ func Execute() {
 func init() {
 	rootCmd.AddCommand(applyCmd)
 	rootCmd.AddCommand(planCmd)
+	rootCmd.AddCommand(listCmd)
 }
