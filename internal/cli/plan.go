@@ -32,51 +32,58 @@ var planCmd = &cobra.Command{
 	Use:   "plan",
 	Short: "Runs diff between repo and remote",
 	Run: func(cmd *cobra.Command, args []string) {
-		log.Println("Evaluating current project configuration")
-
-		// 1. Get workflows from local repo (CUE)
-		config, workflowsProto, err := parser.ParseProject(".")
-		if err != nil {
-			log.Fatalf("Error: CUE compilation failed: %v", err)
-		}
-
-		if len(workflowsProto) == 0 {
-			log.Fatalf("Warning: No workflows were defined in this CUE package.")
-		}
-
-		if config.Server.Address == "" {
-			log.Fatalf("Error: Could not find a valid 'server.address' in your CUE configuration.")
-		}
-		log.Printf("Found destination server: %s\n", config.Server.Address)
-
-		// 2. Initialize gRPC connection and fetch remote workflows
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		conn, err := grpc.DialContext(
-			ctx,
-			config.Server.Address,
-			grpc.WithTransportCredentials(insecure.NewCredentials()),
-			grpc.WithBlock(),
-		)
-		if err != nil {
-			log.Fatalf("Error: Could not connect to gRPC server %s: %v", config.Server.Address, err)
-		}
+		conn, _, plan := loadPlan(ctx)
 		defer conn.Close()
 
-		client := pb.NewAutomateServiceClient(conn)
-		res, err := client.ListWorkflows(ctx, &pb.ListRequest{})
-		if err != nil {
-			log.Fatalf("Error: Failed to list workflows from remote server: %v", err)
-		}
-		if !res.GetSuccess() {
-			log.Fatalf("Error: Server failed to list workflows: %s", res.GetMessage())
-		}
-
-		// 3. Compute and print detailed Terraform-style plan
-		plan := runPlan(res.Workflows, workflowsProto)
 		PrintDetailedPlan(plan.Changes)
 	},
+}
+
+// loadPlan evaluates the local CUE project, fetches the remote workflows and
+// diffs them. The caller owns the returned connection.
+func loadPlan(ctx context.Context) (*grpc.ClientConn, pb.AutomateServiceClient, *Plan) {
+	log.Println("Evaluating current project configuration")
+
+	// 1. Get workflows from local repo (CUE)
+	config, workflowsProto, err := parser.ParseProject(".")
+	if err != nil {
+		log.Fatalf("Error: CUE compilation failed: %v", err)
+	}
+
+	if len(workflowsProto) == 0 {
+		log.Fatalf("Warning: No workflows were defined in this CUE package.")
+	}
+
+	if config.Server.Address == "" {
+		log.Fatalf("Error: Could not find a valid 'server.address' in your CUE configuration.")
+	}
+	log.Printf("Found destination server: %s\n", config.Server.Address)
+
+	// 2. Initialize gRPC connection and fetch remote workflows
+	conn, err := grpc.DialContext(
+		ctx,
+		config.Server.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithBlock(),
+	)
+	if err != nil {
+		log.Fatalf("Error: Could not connect to gRPC server %s: %v", config.Server.Address, err)
+	}
+
+	client := pb.NewAutomateServiceClient(conn)
+	res, err := client.ListWorkflows(ctx, &pb.ListRequest{})
+	if err != nil {
+		log.Fatalf("Error: Failed to list workflows from remote server: %v", err)
+	}
+	if !res.GetSuccess() {
+		log.Fatalf("Error: Server failed to list workflows: %s", res.GetMessage())
+	}
+
+	// 3. Compute the detailed Terraform-style plan
+	return conn, client, runPlan(res.Workflows, workflowsProto)
 }
 
 func runPlan(remoteWf []*pb.Workflow, localWf []*pb.Workflow) *Plan {
