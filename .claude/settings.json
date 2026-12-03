@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(go build:*)",
+      "Bash(go vet:*)",
+      "Bash(go test:*)",
+      "Bash(go mod tidy)",
+      "Bash(gofmt:*)",
+      "Bash(cue vet:*)",
+      "Bash(cue fmt:*)",
+      "Bash(cue eval:*)",
+      "Bash(make build:*)",
+      "Bash(make test:*)",
+      "Bash(make proto)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(git fetch:*)",
+      "Bash(git switch:*)",
+      "Bash(git add:*)",
+      "Bash(git restore --staged:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git merge-base:*)",
+      "Bash(git ls-remote:*)",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-fetch",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-search",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-query-data-sources",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-get-comments"
+    ],
+    "ask": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git merge:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr edit:*)",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-update-page",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-create-comment",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-update-data-source"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git clean -f:*)",
+      "Bash(printenv:*)",
+      "Bash(env)",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-delete-pages",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-delete-databases",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-delete-comment",
+      "mcp__298f9241-b241-41ec-a8cd-e596d3adb532__notion-move-pages"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh" }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-files.sh" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/fmt.sh" }
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  }
+}

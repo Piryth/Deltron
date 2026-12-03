@@ -1,0 +1,100 @@
+# Creating a new release
+#
+#   develop HEAD ──> release/X.Y.Z  + tag vX.Y.Z-rc.1
+#
+# X.Y.Z defaults to the next MINOR after the latest release tag.
+# No commit is made: the version lives in tags only.
+name: Gitflow - Start release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version X.Y.Z (empty = next MINOR after the latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+# Shared with the other manual Gitflow workflows: one branch operation at a time
+concurrency:
+  group: gitflow-admin
+  cancel-in-progress: false
+
+jobs:
+  start-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+          token: ${{ secrets.GITFLOW_TOKEN || github.token }}
+
+      - name: Compute and validate version
+        id: v
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          semver_gt() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" == "$1" ]]; }
+
+          LATEST=$(git tag -l 'v[0-9]*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)
+          LATEST=${LATEST:-0.0.0}
+
+          V=$(echo "$INPUT" | tr -d '[:space:]'); V="${V#v}"
+          if [[ -z "$V" ]]; then
+            IFS=. read -r MA MI _ <<< "$LATEST"
+            V="${MA}.$(( MI + 1 )).0"
+          fi
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "version must be X.Y.Z, got '$INPUT'"
+          semver_gt "$V" "$LATEST" || fail "$V must be greater than the latest release $LATEST"
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+            fail "v$V is already released"
+          fi
+
+          OPEN=$(git ls-remote --heads origin 'refs/heads/release/*' | sed 's|.*refs/heads/||')
+          [[ -z "$OPEN" ]] || fail "A release is already in progress: $OPEN (finish it first)"
+
+          # Go rule: v2+ needs the /vN suffix in the module path
+          [[ -f go.mod ]] || fail "go.mod not found on develop"
+          MOD=$(awk '$1=="module"{print $2; exit}' go.mod)
+          MAJOR=${V%%.*}
+          if (( MAJOR >= 2 )); then
+            [[ "$MOD" == */v"$MAJOR" ]] || fail "Version $V requires the module path to end in /v$MAJOR (go.mod: $MOD). Change go.mod and imports on develop first."
+          else
+            [[ ! "$MOD" =~ /v[0-9]+$ ]] || fail "Version $V must not use a /vN module path (go.mod: $MOD)"
+          fi
+
+          RC=$(git tag -l "v${V}-rc.*" | sed -nE 's/.*-rc\.([0-9]+)$/\1/p' | sort -n | tail -1)
+          {
+            echo "version=$V"
+            echo "branch=release/$V"
+            echo "rc_tag=v${V}-rc.$(( ${RC:-0} + 1 ))"
+            echo "latest=$LATEST"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create release branch and first rc tag
+        env:
+          BRANCH: ${{ steps.v.outputs.branch }}
+          RC_TAG: ${{ steps.v.outputs.rc_tag }}
+          V: ${{ steps.v.outputs.version }}
+          LATEST: ${{ steps.v.outputs.latest }}
+        run: |
+          set -euo pipefail
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git switch -c "$BRANCH"
+          git tag -a "$RC_TAG" -m "Release candidate $RC_TAG"
+          git push --atomic origin "refs/heads/$BRANCH" "refs/tags/$RC_TAG"
+
+          {
+            echo "### Release $V started (previous: v$LATEST)"
+            echo "- Branch \`$BRANCH\` created from \`develop\`"
+            echo "- Tagged **\`$RC_TAG\`**"
+            echo ""
+            echo "Next: push fixes to \`$BRANCH\` (each push tags a new rc), then run **Gitflow - Finish release/hotfix**."
+          } >> "$GITHUB_STEP_SUMMARY"
