@@ -17,6 +17,7 @@ type fakeWorkflowService struct {
 func (f *fakeWorkflowService) Apply(context.Context, domain.Workflow) error { return f.err }
 func (f *fakeWorkflowService) Execute(context.Context, string) error        { return f.err }
 func (f *fakeWorkflowService) Delete(context.Context, string) error         { return f.err }
+func (f *fakeWorkflowService) ReconcileTriggers(context.Context) error      { return f.err }
 func (f *fakeWorkflowService) List(context.Context) ([]domain.Workflow, error) {
 	return f.workflows, f.err
 }
