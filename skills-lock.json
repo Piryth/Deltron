@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "cue-lang": {
+      "source": "plurigrid/asi",
+      "sourceType": "github",
+      "skillPath": "skills/cue-lang/SKILL.md",
+      "computedHash": "b22bc3a102c3e9342222c53260c8090596a3d1720a17b45308369a8000a98c57"
+    },
+    "golang-code-style": {
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github",
+      "skillPath": "skills/golang-code-style/SKILL.md",
+      "computedHash": "8ce09e462ef435cedc78307c124adb0c83848366b4bc51cd0942d3c79fff1e71"
+    },
+    "hexagonal-architecture": {
+      "source": "eugene-ee/affaan-m-ecc",
+      "sourceType": "github",
+      "skillPath": "skills/hexagonal-architecture/SKILL.md",
+      "computedHash": "423c177b1d49c286960da0d20f0788d57f5cbde3c0a8b706a0f99ba400c47dad"
+    }
+  }
+}

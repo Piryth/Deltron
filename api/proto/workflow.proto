@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package ias;
+option go_package = "piryth/ias/api/proto";
+
+// --- Service Definition ---
+
+service AutomateService {
+  rpc ApplyWorkflow(ApplyRequest) returns (ApplyResponse);
+  rpc DeleteWorkflow(DeleteRequest) returns (DeleteResponse);
+  rpc ListWorkflows(ListRequest) returns (ListResponse);
+}
+
+message ApplyRequest {
+  Workflow workflow = 1;
+}
+
+message ApplyResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message ListRequest {}
+message ListResponse {
+  bool success = 1;
+  string message = 2;
+  repeated Workflow workflows = 3;
+}
+
+message DeleteRequest {
+  string id = 1;
+}
+message DeleteResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// --- HDAG V1 Data Structures ---
+
+message Workflow {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  Trigger trigger = 4;
+
+  Graph graph = 5;
+}
+
+message Trigger {
+  string type = 1;
+  map<string, string> config = 2;
+}
+
+message Graph {
+  string entrypoint = 1;
+  repeated Node nodes = 2;
+}
+
+message Node {
+  string id = 1;
+  string type = 2;
+
+  string on_success = 3;
+
+  map<string, string> config = 4;
+}
