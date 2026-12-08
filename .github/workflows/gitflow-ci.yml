@@ -5,7 +5,8 @@
 #   release/X.Y.Z   every push tags the next candidate vX.Y.Z-rc.N
 #   hotfix/X.Y.Z    validated only (X.Y.Z > latest release, tag still free)
 #
-# On every branch, go.mod must match the major version (Go rule: v2+ needs /vN).
+# On every branch, go.mod must match the major version (Go rule: v2+ needs /vN),
+# and `make test` must pass (build, vet, unit tests, generated docs up to date).
 name: Gitflow CI
 
 on:
@@ -106,6 +107,27 @@ jobs:
             echo "|---|---|---|"
             echo "| \`$BRANCH\` | \`v$LATEST\` | \`$VERSION\` |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: Build, test, docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # .pb.go files are not committed: same protoc and plugin versions as local
+      - name: Install protoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+
+      - run: make proto
+      - run: make test
 
   rc-tag:
     name: Tag release candidate
