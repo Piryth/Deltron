@@ -49,6 +49,7 @@ Follow the `gitflow` skill. In short:
 - Match the surrounding code: naming, error wrapping (`fmt.Errorf("...: %w", err)`), Cobra command style in `internal/cli`.
 - Write tests next to the code when the plan asks for them (`*_test.go`, table-driven).
 - Go and CUE files are auto-formatted after each edit.
+- Documentation (see `docs/README.md`): if you touch `internal/cli/`, the CUE schema or user-visible server behaviour, run `make docs` (regenerates `docs/reference/cli/`, never edit it by hand) and update the hand-written pages listed in the plan's `Documentation` section. Stage them with the code. `make test` fails while the generated reference is out of date.
 
 ## Step 3 — Stage and propose the commit plan
 

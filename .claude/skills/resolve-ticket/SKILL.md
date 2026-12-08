@@ -57,6 +57,8 @@ Type / base / branch / PR target
 ## Ordre d'implémentation
 ## Tests
   - unit: … / E2E: … (or "pas de suite de tests pour l'instant")
+## Documentation
+  - pages `docs/` à modifier (référence CLI régénérée par `make docs`, pages écrites à la main) — ou « aucun impact » + pourquoi
 ## Critères d'acceptation (checklist vérifiable)
 ## Risques / hors périmètre
 ```
