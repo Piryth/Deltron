@@ -30,8 +30,8 @@ iascli apply
 ```
 
 `apply` prints the same plan and, if there is at least one change, asks for
-confirmation. Only `yes` is
-accepted; any other answer cancels. In scripts, skip the prompt:
+confirmation. Only `yes` is accepted; any other answer cancels. In scripts,
+skip the prompt:
 
 ```bash
 iascli apply --auto-approve
@@ -42,7 +42,9 @@ command ends with a summary and a non-zero exit code, and the next
 `iascli plan` shows what is left.
 
 > The project is the source of truth: a workflow deployed on the server but
-> missing from your project is **deleted** by `apply`.
+> missing from your project is **deleted** by `apply`. Exception: `plan` and
+> `apply` stop with an error when the project defines no workflow, so the last
+> deployed workflow cannot be deleted this way.
 
 ## List deployed workflows
 

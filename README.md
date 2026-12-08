@@ -143,6 +143,8 @@ If a workflow disappears from your CUE project, `iascli plan` shows a DELETE and
 
 When a workflow runs, a successful run logs its output to the server log. A failing run only logs its error: its output (stderr included) is currently lost.
 
+More in the [documentation](docs/README.md): [CLI reference](docs/reference/cli/iascli.md), [CUE project configuration](docs/reference/configuration.md), [deploying workflows](docs/how-to/deploy-workflows.md).
+
 ## Workflow definition
 
 The schema is embedded in the CLI: [`internal/cli/parser/schema.cue`](internal/cli/parser/schema.cue).
@@ -243,7 +245,8 @@ No dates; items are not ordered within a group.
 
 **Tooling**
 - [x] `iascli plan`, `apply` and `list workflows`
-- [ ] A `make test` target (run `go test ./...` for now)
+- [x] `make test`: build, vet, unit tests and generated CLI reference check, run by CI
+- [x] Reference documentation in [`docs/`](docs/README.md), CLI reference generated from the code
 
 ## Contributing
 
@@ -252,7 +255,8 @@ The project uses git-flow:
 - Long-lived branches: `main` (releases) and `develop` (integration).
 - Ticket branches are named `feature/IAS-<n>-<slug>`, `fix/IAS-<n>-<slug>` or `chore/IAS-<n>-<slug>` (CI/CD, agents, tooling). Features and chores start from `develop`; fixes start from a `release/*` or `hotfix/*` branch. The pull request targets the branch you started from.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(cli): ...`, `fix(parser): ...`, `docs: ...`).
-- Run the tests before opening a pull request: `go test ./...`
+- Run the tests before opening a pull request: `make test`
+- After changing a command, run `make docs` and commit the regenerated `docs/reference/cli/`; update the hand-written pages of [`docs/`](docs/README.md) in the same pull request.
 - After changing `api/proto/workflow.proto`, run `make proto`. The generated `.pb.go` files are git-ignored.
 
 ## License
