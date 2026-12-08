@@ -26,6 +26,9 @@ func NewCronTrigger() *CronTrigger {
 
 // Starting a scheduling
 func (t *CronTrigger) Start(ctx context.Context, workflowID string, config map[string]string, executeFn func(id string)) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
 	schedule := config["schedule"]
 
 	// Scheduling job
@@ -35,6 +38,12 @@ func (t *CronTrigger) Start(ctx context.Context, workflowID string, config map[s
 
 	if err != nil {
 		return fmt.Errorf("invalid cron schedule %s: %w", schedule, err)
+	}
+
+	// Starting an already scheduled workflow replaces its job instead of
+	// leaving an orphan entry nobody can stop.
+	if previous, exists := t.jobIDs[workflowID]; exists {
+		t.cronEngine.Remove(previous)
 	}
 
 	t.jobIDs[workflowID] = entryID
