@@ -53,11 +53,14 @@ Verdict: APPROVE | CHANGES_REQUESTED
 - Fait : ...
 - Manquant / écart : ...
 
+## Conformité doc
+- OK | pages à corriger (file — écart avec le code)
+
 ## Commit plan
 - OK | remarques
 ```
 
 Rules:
-- `CHANGES_REQUESTED` only if there is at least one blocking point. Blocking = bug, broken build/vet, layer violation, plan item missing, secret in code, unhandled error, breaking proto/CUE change not in the plan.
+- `CHANGES_REQUESTED` only if there is at least one blocking point. Blocking = bug, broken build/vet, layer violation, plan item missing, secret in code, unhandled error, breaking proto/CUE change not in the plan, documentation out of sync with the code.
 - Be specific: file:line and the expected fix. No generic advice, no praise.
 - Write in French.

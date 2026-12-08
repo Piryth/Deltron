@@ -8,13 +8,18 @@ import (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "ias",
-	Short: "CLI tool for Ias automation plateform",
+	Use:   "iascli",
+	Short: "CLI tool for the IAS automation platform",
 	Long:  `IasCli manages an IaS system, from workflow deployment to management`,
 
 	Run: func(cmd *cobra.Command, args []string) {
 		fmt.Println("Welcome to iascli v1.0.0. Run iascli --help for usage")
 	},
+}
+
+// Root returns the root command, used to generate the CLI reference.
+func Root() *cobra.Command {
+	return rootCmd
 }
 
 func Execute() {

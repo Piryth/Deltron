@@ -1,6 +1,6 @@
 ---
 name: review-checklist
-description: IAS code review checklist — hexagonal layering, Go error handling and style, gRPC/proto compatibility, CUE schema soundness, CLI behavior, tests, security. Use when reviewing a diff of this repository.
+description: IAS code review checklist — hexagonal layering, Go error handling and style, gRPC/proto compatibility, CUE schema soundness, CLI behavior, tests, documentation, security. Use when reviewing a diff of this repository.
 user-invocable: false
 ---
 
@@ -50,5 +50,11 @@ Go through every section. Each failed **[B]** item is blocking; others are sugge
 - [B] No `.env*` file staged.
 - User input (CLI args, CUE files, gRPC requests) validated before use; SQL parameterized.
 
-## 9. Commit plan
+## 9. Documentation
+- [B] `tests.log` PASS includes `make docs-check`: `docs/reference/cli/` matches the commands and is never edited by hand.
+- [B] Every command, alias, flag or CUE field added, renamed or removed in the diff is reflected in the hand-written pages (`docs/how-to/`, `docs/reference/configuration.md`, `docs/explanation/`). Grep `docs/` for the old names.
+- [B] Examples in touched pages are still valid: commands and flags exist, CUE snippets match `internal/cli/parser/schema.cue`, described behaviour matches the code (defaults, exit codes, limits).
+- Every page listed in the plan's `Documentation` section is updated; a "no impact" claim is plausible given the diff.
+
+## 10. Commit plan
 - Messages follow `commit-plan`; each commit builds on its own; no file staged that does not belong to the ticket.
